@@ -235,7 +235,6 @@ export default function PlayerView({
                   maxLength={4}
                   value={roomCode}
                   onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  placeholder="ABCD"
                   className="text-input code-input"
                   autoComplete="off"
                   required
@@ -249,7 +248,6 @@ export default function PlayerView({
                   maxLength={18}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder=""
                   className="text-input"
                   autoComplete="off"
                   required
@@ -401,7 +399,6 @@ export default function PlayerView({
                   maxLength={120}
                   value={promptInput}
                   onChange={(e) => setPromptInput(e.target.value)}
-                  placeholder={t(lang, 'promptPlaceholder')}
                   className="text-input prompt-textarea"
                   autoFocus
                 />
@@ -498,7 +495,6 @@ export default function PlayerView({
                   maxLength={120}
                   value={guessInput}
                   onChange={(e) => setGuessInput(e.target.value)}
-                  placeholder={t(lang, 'guessPlaceholder')}
                   className="text-input"
                   autoComplete="off"
                   autoFocus
