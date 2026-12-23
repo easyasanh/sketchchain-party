@@ -3,9 +3,9 @@ const STRINGS = {
     badge: 'Multiplayer Drawing Telephone',
     landingSub:
       'Write a wild prompt, draw what you read, guess what you see — then laugh out loud as every chain goes completely off the rails!',
-    hostTitle: 'Host on Projector',
+    hostTitle: 'Host on Main Screen',
     hostDesc:
-      'Open on your laptop connected to the TV or projector. Displays live progress and runs the comedy playback reveal.',
+      'Open on your laptop connected to the main screen. Displays live progress and runs the comedy playback reveal.',
     joinTitle: 'Join on Phone',
     joinDesc:
       'Enter the 4-letter room code to write prompts, sketch on your touchscreen, guess drawings, and fire live reactions!',
