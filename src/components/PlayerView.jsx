@@ -84,6 +84,10 @@ export default function PlayerView({
         setViewState(null);
       },
       onReturnLobby: (msg) => {
+        if (window.location.search.includes('embed=1') || window.parent !== window) {
+          window.parent.postMessage({ type: 'HARIZ_RETURN_LOBBY' }, '*');
+          return;
+        }
         const base = msg?.lobbyUrl || LOBBY_URL;
         window.location.href = `${base}/?room=${encodeURIComponent(roomCode)}&pid=${encodeURIComponent(playerId)}&name=${encodeURIComponent(name.trim())}&color=${encodeURIComponent(color)}&lang=${encodeURIComponent(langRef.current)}`;
       },

@@ -188,7 +188,6 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
           onPointerMove={handlePointerMove}
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
-          onPointerLeave={finishStroke}
         />
       </div>
 
