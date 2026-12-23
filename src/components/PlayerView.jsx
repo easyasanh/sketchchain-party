@@ -257,7 +257,7 @@ export default function PlayerView({
               <div className="field-label">
                 {t(lang, 'pickColor')}
                 <div className="color-picker-grid">
-                  {PLAYER_COLORS.map((c) => (
+                  {PLAYER_COLORS.slice(0, 7).map((c) => (
                     <button
                       key={c}
                       type="button"
