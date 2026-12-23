@@ -9,7 +9,7 @@ const STRINGS = {
     joinTitle: 'Join on Phone',
     joinDesc:
       'Enter the 4-letter room code to write prompts, sketch on your touchscreen, guess drawings, and fire live reactions!',
-    backToHub: '← Back to Hariz Party Hub',
+    backToHub: '← Back to Boardroom Arcade',
     switchGame: '← Switch Game (Lobby)',
     roomCode: 'Room Code',
     scanToJoin: 'Scan to join on your phone',
@@ -101,7 +101,7 @@ const STRINGS = {
     joinTitle: 'Rejoindre sur Téléphone',
     joinDesc:
       'Entrez le code à 4 lettres pour inventer des phrases, dessiner au doigt, deviner et envoyer des réactions !',
-    backToHub: '← Retour au salon Hariz Party',
+    backToHub: '← Retour à Boardroom Arcade',
     switchGame: '← Changer de jeu (Salon)',
     roomCode: 'Code de la salle',
     scanToJoin: 'Scannez pour rejoindre sur téléphone',
