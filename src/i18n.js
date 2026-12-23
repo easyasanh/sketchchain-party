@@ -63,7 +63,7 @@ const STRINGS = {
     joinBtn: 'Join Game',
     connecting: 'Connecting to room...',
     reconnecting: 'Reconnecting...',
-    roomNotFound: 'Room not found. Check the 4-letter code on the TV!',
+    roomNotFound: 'Room not found. Check the 4-letter code on the big screen.',
     tryAgain: 'Try Again',
     leave: 'Leave',
     kickedMsg: 'You were removed from the room by the host.',
@@ -95,7 +95,7 @@ const STRINGS = {
     badge: 'Téléphone Arabe Dessiné Multijoueur',
     landingSub:
       'Écrivez une phrase, dessinez ce que vous lisez, devinez ce que vous voyez, puis découvrez comment chaque chaîne a évolué.',
-    hostTitle: 'Animer sur la Télé',
+    hostTitle: 'Animer sur le Grand Écran',
     hostDesc:
       'Ouvrez sur votre ordinateur connecté à la télé. Affiche la progression en direct et le défilement des chaînes à la fin.',
     joinTitle: 'Rejoindre sur Téléphone',
@@ -155,7 +155,7 @@ const STRINGS = {
     joinBtn: 'Rejoindre',
     connecting: 'Connexion à la salle...',
     reconnecting: 'Reconnexion...',
-    roomNotFound: 'Salle introuvable. Vérifiez le code à 4 lettres sur la télé !',
+    roomNotFound: 'Salle introuvable. Vérifiez le code à 4 lettres sur le grand écran.',
     tryAgain: 'Réessayer',
     leave: 'Quitter',
     kickedMsg: "Vous avez été retiré de la salle par l'hôte.",
