@@ -1250,14 +1250,16 @@ button:disabled {
 
 .color-row {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 0.4rem;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
 }
 
 .swatch {
   aspect-ratio: 1;
-  border-radius: 10px;
-  border: 2.5px solid rgba(255, 255, 255, 0.18);
+  min-width: 0;
+  padding: 0;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
 }
 
 .swatch.active {
@@ -1525,11 +1527,16 @@ html, body, #root {
 
 
 .is-embedded .lang-switch,
+.is-embedded .host-header,
 .is-embedded .host-header-left > button,
 .is-embedded .host-topbar-left > button,
 .is-embedded .host-topbar-actions > button[title*="Lobby"],
 .is-embedded .host-topbar-actions > button:last-child,
 .is-embedded .host-header-right .lang-toggle {
   display: none !important;
+}
+
+.is-embedded .host-shell {
+  padding-top: 0.75rem;
 }
 

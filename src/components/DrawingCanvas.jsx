@@ -6,13 +6,23 @@ const CANVAS_W = 480;
 const CANVAS_H = 360;
 
 const PALETTE = [
-  '#18181b', // Ink black
+  '#18181b', // Black
+  '#52525b', // Charcoal
+  '#a1a1aa', // Light Grey
+  '#fef3c7', // Cream
+  '#78350f', // Brown
+  '#f5cba7', // Tan / Skin
+  '#991b1b', // Crimson
   '#ef4444', // Red
   '#f97316', // Orange
-  '#eab308', // Yellow
+  '#facc15', // Yellow
+  '#84cc16', // Lime
   '#22c55e', // Green
-  '#3b82f6', // Blue
-  '#a855f7', // Purple
+  '#15803d', // Forest
+  '#14b8a6', // Teal
+  '#38bdf8', // Sky Blue
+  '#2563eb', // Royal Blue
+  '#9333ea', // Purple
   '#ec4899', // Pink
 ];
 
@@ -192,7 +202,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
       </div>
 
       <div className="draw-toolbar">
-        {/* 8 vibrant colors */}
+        {/* 18 vibrant colours */}
         <div className="color-row">
           {PALETTE.map((c) => (
             <button

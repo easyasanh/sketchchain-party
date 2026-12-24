@@ -59,7 +59,7 @@ const STRINGS = {
     joinRoom: 'Join SketchChain',
     enterCode: 'Room Code (4 letters)',
     yourName: 'Your Name',
-    pickColor: 'Pick Your Color',
+    pickColor: 'Pick Your Colour',
     joinBtn: 'Join Game',
     connecting: 'Connecting to room...',
     reconnecting: 'Reconnecting...',
