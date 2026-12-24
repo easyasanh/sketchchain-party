@@ -118,6 +118,10 @@ export class HostNetwork {
       ).catch(() => {});
     });
     await Promise.all(promises);
+    if (window.self !== window.top) {
+      window.parent.postMessage({ type: 'HARIZ_RETURN_LOBBY' }, '*');
+      return;
+    }
     await new Promise((r) => setTimeout(r, 400));
     window.location.href = `${LOBBY_URL}/?host=1&room=${encodeURIComponent(this.roomCode)}&lang=${encodeURIComponent(lang)}`;
   }
