@@ -425,23 +425,103 @@ export const CURATED_PROMPTS = {
   ],
 };
 
+const STORAGE_PREFIX = 'sketchchain_deck_queue_v1:';
+const RECENT_LIMIT = 5;
+
+function shuffleIndices(indices) {
+  const arr = [...indices];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function readPersistedQueue(storageKey) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.queue)) return null;
+    return {
+      queue: parsed.queue,
+      recent: Array.isArray(parsed.recent) ? parsed.recent : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedQueue(storageKey, data) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(storageKey, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+function buildReshuffledQueue(poolIndices, recentIndices) {
+  const recentSet = new Set(recentIndices.slice(-RECENT_LIMIT));
+  const front = shuffleIndices(poolIndices.filter((idx) => !recentSet.has(idx)));
+  const back = shuffleIndices(poolIndices.filter((idx) => recentSet.has(idx)));
+  return [...front, ...back];
+}
+
+function drawFromPersistentQueue(lang = 'en', count = 1, exclude = []) {
+  const langKey = CURATED_PROMPTS[lang] ? lang : 'en';
+  const list = CURATED_PROMPTS[langKey];
+  const poolIndices = list.map((_, idx) => idx);
+  const excludeSet = new Set(exclude || []);
+  const storageKey = `${STORAGE_PREFIX}${langKey}`;
+
+  const persisted = readPersistedQueue(storageKey);
+  let queue = persisted
+    ? persisted.queue.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < list.length)
+    : [];
+  let recent = persisted
+    ? persisted.recent
+        .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < list.length)
+        .slice(-RECENT_LIMIT)
+    : [];
+
+  const result = [];
+  const chosenSet = new Set();
+
+  for (let i = 0; i < count; i++) {
+    if (queue.length === 0) {
+      queue = buildReshuffledQueue(poolIndices, recent);
+    }
+
+    let pickPos = queue.findIndex((idx) => !excludeSet.has(list[idx]) && !chosenSet.has(idx));
+    if (pickPos === -1) {
+      queue = buildReshuffledQueue(poolIndices, recent);
+      pickPos = queue.findIndex((idx) => !excludeSet.has(list[idx]) && !chosenSet.has(idx));
+      if (pickPos === -1) {
+        pickPos = queue.findIndex((idx) => !chosenSet.has(idx));
+      }
+      if (pickPos === -1) pickPos = 0;
+    }
+
+    const [pickedIdx] = queue.splice(pickPos, 1);
+    chosenSet.add(pickedIdx);
+    recent = [...recent.filter((idx) => idx !== pickedIdx), pickedIdx].slice(-RECENT_LIMIT);
+    result.push(list[pickedIdx]);
+  }
+
+  writePersistedQueue(storageKey, { queue, recent });
+  return result;
+}
+
 export function getRandomPrompt(lang = 'en', exclude = []) {
-  const list = CURATED_PROMPTS[lang] || CURATED_PROMPTS.en;
-  const excludeSet = new Set(exclude);
-  const available = list.filter((p) => !excludeSet.has(p));
-  const pool = available.length > 0 ? available : list;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return drawFromPersistentQueue(lang, 1, exclude)[0];
 }
 
 export function pickUniquePrompts(count, lang = 'en') {
-  const list = [...(CURATED_PROMPTS[lang] || CURATED_PROMPTS.en)];
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  const result = [];
-  for (let i = 0; i < count; i++) {
-    result.push(list[i % list.length]);
-  }
-  return result;
+  return drawFromPersistentQueue(lang, count, []);
+}
+
+export function pickRandomPrompts(count, lang = 'en') {
+  return pickUniquePrompts(count, lang);
 }
