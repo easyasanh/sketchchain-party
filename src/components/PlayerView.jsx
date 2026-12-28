@@ -29,6 +29,7 @@ export default function PlayerView({
   initialName,
   initialColor,
   fromLobby,
+  isEmbedded,
   lang,
   onLangChange,
   onBack,
@@ -40,12 +41,17 @@ export default function PlayerView({
   );
   const [name, setName] = useState(() => initialName || saved?.name || '');
   const [color, setColor] = useState(
-    () => initialColor || saved?.color || PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]
+    () =>
+      initialColor ||
+      saved?.color ||
+      PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]
   );
   const [playerId] = useState(() => initialPid || saved?.playerId || generatePlayerId());
 
-  const [joined, setJoined] = useState(() => Boolean(initialRoomCode && (initialName || (fromLobby && saved?.name))));
-  const [connStatus, setConnStatus] = useState('idle'); // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'not_found'
+  const [joined, setJoined] = useState(() =>
+    Boolean(initialRoomCode && (initialName || (fromLobby && saved?.name)))
+  );
+  const [connStatus, setConnStatus] = useState('idle');
   const [viewState, setViewState] = useState(null);
   const [kicked, setKicked] = useState(false);
 
@@ -59,6 +65,11 @@ export default function PlayerView({
   const netRef = useRef(null);
   const langRef = useRef(lang);
   const lastStepKeyRef = useRef('');
+  const promptInputRef = useRef('');
+  const guessInputRef = useRef('');
+
+  promptInputRef.current = promptInput;
+  guessInputRef.current = guessInput;
 
   useEffect(() => {
     langRef.current = lang;
@@ -112,7 +123,7 @@ export default function PlayerView({
     }
   }, [viewState?.phase, viewState?.stepIndex, viewState?.stepType]);
 
-  // Live countdown timer + auto-submit canvas on DRAW timeout
+  // Live countdown timer + auto-submit canvas or typed text drafts on 0s timeout
   useEffect(() => {
     if (
       !viewState ||
@@ -130,14 +141,26 @@ export default function PlayerView({
     const tick = () => {
       const rem = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setSecondsLeft(rem);
-      if (rem === 0 && !triggered && viewState.stepType === 'DRAW') {
+      if (rem === 0 && !triggered) {
         triggered = true;
-        setAutoSubmitKey((k) => k + 1);
+        if (viewState.stepType === 'DRAW') {
+          setAutoSubmitKey((k) => k + 1);
+        } else if (viewState.phase === 'WRITE_PROMPT' || viewState.stepType === 'WRITE_PROMPT') {
+          const draft = promptInputRef.current.trim();
+          if (draft) {
+            netRef.current?.sendAction('SUBMIT_PROMPT', { text: draft });
+          }
+        } else if (viewState.stepType === 'GUESS') {
+          const draft = guessInputRef.current.trim();
+          if (draft) {
+            netRef.current?.sendAction('SUBMIT_GUESS', { text: draft });
+          }
+        }
       }
     };
 
     tick();
-    const id = setInterval(tick, 250);
+    const id = setInterval(tick, 200);
     return () => clearInterval(id);
   }, [viewState?.phase, viewState?.stepDeadline, viewState?.submitted, viewState?.stepType]);
 
@@ -164,8 +187,12 @@ export default function PlayerView({
     netRef.current?.sendAction('SUBMIT_PROMPT', { text });
   };
 
-  const handleSubmitDrawing = useCallback((imageData) => {
-    netRef.current?.sendAction('SUBMIT_DRAW', { imageData });
+  const handleSubmitDrawing = useCallback((imageData, meta = {}) => {
+    if (!imageData || meta?.skipped) {
+      netRef.current?.sendAction('SUBMIT_DRAW', { imageData: null, skipped: true });
+      return;
+    }
+    netRef.current?.sendAction('SUBMIT_DRAW', { imageData, skipped: false });
   }, []);
 
   const handleSubmitGuess = (e) => {
@@ -180,38 +207,41 @@ export default function PlayerView({
     setLastReactEmoji(`${emoji}-${Date.now()}`);
   };
 
-  const renderTopBar = () => (
-    <header className="phone-header">
-      <div className="phone-brand">
-        <span className="player-dot" style={{ backgroundColor: color }} />
-        <strong>SKETCHCHAIN</strong>
-        {joined && roomCode && <span className="phone-room-tag">{roomCode}</span>}
-      </div>
-
-      <div className="phone-header-right">
-        <div className="lang-toggle compact">
-          <button
-            className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
-            onClick={() => onLangChange('en')}
-          >
-            EN
-          </button>
-          <button
-            className={`lang-btn ${lang === 'fr' ? 'active' : ''}`}
-            onClick={() => onLangChange('fr')}
-          >
-            FR
-          </button>
+  const renderTopBar = () => {
+    if (isEmbedded) return null;
+    return (
+      <header className="phone-header">
+        <div className="phone-brand">
+          <span className="player-dot" style={{ backgroundColor: color }} />
+          <strong>SKETCHCHAIN</strong>
+          {joined && roomCode && <span className="phone-room-tag">{roomCode}</span>}
         </div>
 
-        {joined && (
-          <button className="icon-btn" onClick={handleLeave} title={t(lang, 'leave')}>
-            <LogOut size={16} />
-          </button>
-        )}
-      </div>
-    </header>
-  );
+        <div className="phone-header-right">
+          <div className="lang-toggle compact">
+            <button
+              className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+              onClick={() => onLangChange('en')}
+            >
+              EN
+            </button>
+            <button
+              className={`lang-btn ${lang === 'fr' ? 'active' : ''}`}
+              onClick={() => onLangChange('fr')}
+            >
+              FR
+            </button>
+          </div>
+
+          {joined && (
+            <button className="icon-btn" onClick={handleLeave} title={t(lang, 'leave')}>
+              <LogOut size={16} />
+            </button>
+          )}
+        </div>
+      </header>
+    );
+  };
 
   // ================= JOIN FORM =================
   if (!joined) {
@@ -234,7 +264,9 @@ export default function PlayerView({
                   type="text"
                   maxLength={4}
                   value={roomCode}
-                  onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  onChange={(e) =>
+                    setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                  }
                   className="text-input code-input"
                   autoComplete="off"
                   required
@@ -257,7 +289,7 @@ export default function PlayerView({
               <div className="field-label">
                 {t(lang, 'pickColor')}
                 <div className="color-picker-grid">
-                  {PLAYER_COLORS.slice(0, 7).map((c) => (
+                  {PLAYER_COLORS.slice(0, 8).map((c) => (
                     <button
                       key={c}
                       type="button"
@@ -277,9 +309,11 @@ export default function PlayerView({
                 {t(lang, 'joinBtn')}
               </button>
 
-              <button type="button" className="btn btn-ghost full-width" onClick={onBack}>
-                {t(lang, 'back')}
-              </button>
+              {!isEmbedded && (
+                <button type="button" className="btn btn-ghost full-width" onClick={onBack}>
+                  {t(lang, 'back')}
+                </button>
+              )}
             </form>
           </div>
         </main>
@@ -303,9 +337,11 @@ export default function PlayerView({
               >
                 <RefreshCw size={18} /> {t(lang, 'tryAgain')}
               </button>
-              <button className="btn btn-ghost full-width" onClick={() => setJoined(false)}>
-                {t(lang, 'back')}
-              </button>
+              {!isEmbedded && (
+                <button className="btn btn-ghost full-width" onClick={() => setJoined(false)}>
+                  {t(lang, 'back')}
+                </button>
+              )}
             </div>
           </div>
         </main>
@@ -321,9 +357,11 @@ export default function PlayerView({
           <div className="phone-card center-text">
             <div className="spinner" />
             <h2>{t(lang, 'connecting')}</h2>
-            <p className="muted-text">
-              {t(lang, 'roomCode')}: <strong>{roomCode}</strong>
-            </p>
+            {!isEmbedded && (
+              <p className="muted-text">
+                {t(lang, 'roomCode')}: <strong>{roomCode}</strong>
+              </p>
+            )}
           </div>
         </main>
       </div>
@@ -527,7 +565,7 @@ export default function PlayerView({
       {renderTopBar()}
       <main className="phone-center">
         <div className="phone-card center-text">
-          <div className="reveal-phone-badge">📺 {t(lang, 'revealTitle')}</div>
+          <div className="reveal-phone-badge">🎬 {t(lang, 'revealTitle')}</div>
           <h1>{t(lang, 'revealPhoneTitle')}</h1>
           {showingName && (
             <p className="now-showing-pill">{t(lang, 'nowShowing', { name: showingName })}</p>

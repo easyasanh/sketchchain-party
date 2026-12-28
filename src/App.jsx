@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Tv, Smartphone, Palette } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Monitor, Smartphone, Palette } from 'lucide-react';
 import HostView from './components/HostView';
 import PlayerView from './components/PlayerView';
 import { getInitialLang, saveLang, LOBBY_URL } from './net/lobbyHandoff';
@@ -15,17 +15,35 @@ function getUrlParams() {
     name: params.get('name') || '',
     color: params.get('color') || '',
     fromLobby: params.get('from') === 'lobby',
+    embed: params.get('embed') === '1',
   };
 }
 
 export default function App() {
-  const initial = getUrlParams();
+  const initial = useMemo(() => getUrlParams(), []);
   const [lang, setLang] = useState(getInitialLang);
   const [role, setRole] = useState(() => {
     if (initial.host) return 'host';
     if (initial.room) return 'player';
     return 'landing';
   });
+
+  useEffect(() => {
+    if (initial.embed) {
+      document.documentElement.classList.add('is-embedded');
+    }
+  }, [initial.embed]);
+
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.data?.type === 'HARIZ_SET_LANG' && (e.data.lang === 'en' || e.data.lang === 'fr')) {
+        setLang(e.data.lang);
+        saveLang(e.data.lang);
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
 
   const handleLangChange = (next) => {
     setLang(next);
@@ -36,6 +54,7 @@ export default function App() {
     return (
       <HostView
         initialRoomCode={initial.room}
+        isEmbedded={initial.embed}
         lang={lang}
         onLangChange={handleLangChange}
         onBack={() => {
@@ -61,9 +80,14 @@ export default function App() {
         initialName={initial.name}
         initialColor={initial.color}
         fromLobby={initial.fromLobby}
+        isEmbedded={initial.embed}
         lang={lang}
         onLangChange={handleLangChange}
         onBack={() => {
+          if (window.self !== window.top) {
+            window.parent.postMessage({ type: 'HARIZ_RETURN_LOBBY' }, '*');
+            return;
+          }
           if (window.location.search) {
             window.history.replaceState({}, '', window.location.pathname);
           }
@@ -101,7 +125,7 @@ export default function App() {
       <div className="landing-cards">
         <button className="mode-card" onClick={() => setRole('host')}>
           <div className="mode-icon">
-            <Tv size={26} />
+            <Monitor size={26} />
           </div>
           <h2>{t(lang, 'hostTitle')}</h2>
           <p>{t(lang, 'hostDesc')}</p>

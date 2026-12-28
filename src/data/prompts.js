@@ -305,7 +305,7 @@ export const CURATED_PROMPTS = {
     'Un tigre terrorisé par un petit concombre',
     'Un chameau qui essaie de boire avec une paille torsadée',
     'Un paon qui fait la roue dans un ascenseur plein',
-    'Une chauve-souris suspendue à l’envers devant la télé',
+    'Une chauve-souris suspendue à l’envers devant un film',
     'Un cheval qui commande une tasse de thé au café',
     'Un homard qui bronze sur un transat',
     'Un ours polaire qui grelotte parce que la bouilloire est en panne',

@@ -1,16 +1,16 @@
 import { getRandomPrompt, pickUniquePrompts } from '../data/prompts';
 
 export const PLAYER_COLORS = [
-  '#ff2d78',
-  '#00d4ff',
-  '#ffb800',
-  '#00e5a0',
-  '#a855f7',
-  '#ff6b35',
+  '#e59f3c',
+  '#2ec4b6',
+  '#d64545',
   '#3b82f6',
-  '#ec4899',
   '#84cc16',
+  '#f97316',
+  '#a855f7',
+  '#ec4899',
   '#14b8a6',
+  '#eab308',
 ];
 
 export const REACTION_EMOJIS = ['😂', '🔥', '🤯', '💀'];
@@ -26,6 +26,7 @@ export const WRITE_PROMPT_SECONDS = 45;
 export function createInitialState(roomCode, initialSettings = {}) {
   return {
     roomCode: (roomCode || '').toUpperCase(),
+    matchId: null,
     phase: 'LOBBY', // 'LOBBY' | 'WRITE_PROMPT' | 'PLAYING' | 'REVEAL'
     settings: {
       drawSeconds: clampDrawSeconds(initialSettings.drawSeconds ?? DEFAULT_SETTINGS.drawSeconds),
@@ -134,7 +135,14 @@ export function getAssignedChainIndex(state, playerId) {
   }
 
   if (state.phase === 'PLAYING') {
-    const offset = state.settings.mode === 'classic' ? state.stepIndex : state.stepIndex - 1;
+    // Classic mode: owner (offset 0) already wrote entry 0 in WRITE_PROMPT,
+    // and totalSteps <= n - 1, so stepIndex in 1..(n-1) guarantees offset in 1..(n-1),
+    // ensuring players NEVER receive their own chain back at 2 or 3+ players!
+    // Random mode: entry 0 is curated (no human author), so offset = stepIndex - 1 in 0..(n-1).
+    const offset =
+      state.settings.mode === 'classic'
+        ? ((state.stepIndex - 1) % Math.max(1, n - 1)) + 1
+        : (state.stepIndex - 1) % n;
     return (pIdx - offset + n * 100) % n;
   }
 
@@ -153,12 +161,14 @@ export function startGame(state, lang = 'en') {
     [order[i], order[j]] = [order[j], order[i]];
   }
 
-  const totalSteps = Math.min(order.length, 6);
+  const now = Date.now();
+  const matchId = `sketchchain-${state.roomCode}-${now}`;
 
   if (state.settings.mode === 'random') {
+    const totalSteps = Math.min(order.length, 6);
     const prompts = pickUniquePrompts(order.length, lang);
     const chains = order.map((pid, idx) => ({
-      id: `chain-${idx}-${Date.now()}`,
+      id: `chain-${idx}-${now}`,
       ownerId: pid,
       entries: [
         {
@@ -172,13 +182,14 @@ export function startGame(state, lang = 'en') {
 
     return {
       ...state,
+      matchId,
       phase: 'PLAYING',
       playerOrder: order,
       chains,
       stepIndex: 1,
       totalSteps,
       stepType: 'DRAW',
-      stepDeadline: Date.now() + state.settings.drawSeconds * 1000,
+      stepDeadline: now + state.settings.drawSeconds * 1000,
       stepSubmissions: {},
       revealChainIndex: 0,
       revealEntryIndex: 0,
@@ -187,22 +198,25 @@ export function startGame(state, lang = 'en') {
     };
   }
 
-  // Classic mode: start with WRITE_PROMPT
+  // Classic mode: owner writes prompt first, leaving (order.length - 1) non-owner players
+  // so no player ever gets their own chain back!
+  const totalSteps = Math.max(1, Math.min(order.length - 1, 6));
   const chains = order.map((pid, idx) => ({
-    id: `chain-${idx}-${Date.now()}`,
+    id: `chain-${idx}-${now}`,
     ownerId: pid,
     entries: [],
   }));
 
   return {
     ...state,
+    matchId,
     phase: 'WRITE_PROMPT',
     playerOrder: order,
     chains,
     stepIndex: 0,
     totalSteps,
     stepType: 'WRITE_PROMPT',
-    stepDeadline: Date.now() + WRITE_PROMPT_SECONDS * 1000,
+    stepDeadline: now + WRITE_PROMPT_SECONDS * 1000,
     stepSubmissions: {},
     revealChainIndex: 0,
     revealEntryIndex: 0,
@@ -219,11 +233,19 @@ export function submitPlayerStep(state, playerId, payload, lang = 'en') {
     return state;
   }
 
+  const cleanText = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 140) : '';
+  const isSkipped = Boolean(payload?.skipped);
+  const cleanImage =
+    !isSkipped && typeof payload?.imageData === 'string' && payload.imageData
+      ? payload.imageData
+      : null;
+
   const nextSubmissions = {
     ...state.stepSubmissions,
     [playerId]: {
-      text: typeof payload?.text === 'string' ? payload.text.trim().slice(0, 140) : '',
-      imageData: typeof payload?.imageData === 'string' ? payload.imageData : null,
+      text: cleanText,
+      imageData: cleanImage,
+      skipped: isSkipped || (!cleanText && !cleanImage),
       submittedAt: Date.now(),
     },
   };
@@ -272,11 +294,12 @@ export function advanceStep(state, lang = 'en') {
         skipped: !sub?.text,
       });
     } else if (state.stepType === 'DRAW') {
+      const hasValidImage = Boolean(!sub?.skipped && sub?.imageData);
       nextChains[chainIdx].entries.push({
         type: 'draw',
         authorId: pid,
-        imageData: sub?.imageData || null,
-        skipped: !sub?.imageData,
+        imageData: hasValidImage ? sub.imageData : null,
+        skipped: !hasValidImage,
       });
     } else if (state.stepType === 'GUESS') {
       nextChains[chainIdx].entries.push({
@@ -409,7 +432,7 @@ export function addReaction(state, playerId, emoji) {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     emoji,
     playerName: player?.name || '',
-    playerColor: player?.color || '#ffb800',
+    playerColor: player?.color || '#e59f3c',
     ts: Date.now(),
   };
 
@@ -428,6 +451,7 @@ export function addReaction(state, playerId, emoji) {
 export function resetToLobby(state) {
   return {
     ...state,
+    matchId: null,
     phase: 'LOBBY',
     playerOrder: [],
     chains: [],

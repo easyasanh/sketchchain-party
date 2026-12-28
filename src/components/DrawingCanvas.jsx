@@ -6,20 +6,20 @@ const CANVAS_W = 480;
 const CANVAS_H = 360;
 
 const PALETTE = [
-  '#18181b', // Black
+  '#111312', // Ink Black
   '#52525b', // Charcoal
   '#a1a1aa', // Light Grey
-  '#fef3c7', // Cream
+  '#fef3c7', // Warm Cream
   '#78350f', // Brown
-  '#f5cba7', // Tan / Skin
-  '#991b1b', // Crimson
-  '#ef4444', // Red
+  '#f5cba7', // Tan
+  '#991b1b', // Deep Crimson
+  '#d64545', // Crimson
   '#f97316', // Orange
-  '#facc15', // Yellow
+  '#e59f3c', // Ochre
   '#84cc16', // Lime
   '#22c55e', // Green
-  '#15803d', // Forest
-  '#14b8a6', // Teal
+  '#14453a', // Pine
+  '#2ec4b6', // Mint
   '#38bdf8', // Sky Blue
   '#2563eb', // Royal Blue
   '#9333ea', // Purple
@@ -37,6 +37,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
   const drawingRef = useRef(false);
   const lastPointRef = useRef(null);
   const historyRef = useRef([]);
+  const historyNonBlankRef = useRef([false]);
   const hasDrawnRef = useRef(false);
   const submittedRef = useRef(false);
 
@@ -52,15 +53,18 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     ctx.restore();
   }, []);
 
-  const pushHistory = useCallback(() => {
+  const pushHistory = useCallback((isNonBlank = true) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const snap = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
     historyRef.current.push(snap);
+    historyNonBlankRef.current.push(Boolean(isNonBlank));
     if (historyRef.current.length > 25) {
       historyRef.current.shift();
+      historyNonBlankRef.current.shift();
     }
+    hasDrawnRef.current = Boolean(isNonBlank);
     setCanUndo(historyRef.current.length > 1);
   }, []);
 
@@ -71,6 +75,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     const ctx = canvas.getContext('2d');
     fillWhite(ctx);
     historyRef.current = [ctx.getImageData(0, 0, CANVAS_W, CANVAS_H)];
+    historyNonBlankRef.current = [false];
     hasDrawnRef.current = false;
     submittedRef.current = false;
     setCanUndo(false);
@@ -82,15 +87,26 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     return canvas.toDataURL('image/jpeg', 0.65);
   }, []);
 
-  // Auto-submit when parent triggers timer expiry
-  useEffect(() => {
-    if (!autoSubmitKey || submittedRef.current || disabled) return;
+  const submitCanvas = useCallback(() => {
+    if (submittedRef.current || disabled) return;
     submittedRef.current = true;
+    if (!hasDrawnRef.current) {
+      onSubmit(null, { skipped: true });
+      return;
+    }
     const dataUrl = exportJpeg();
     if (dataUrl) {
-      onSubmit(dataUrl);
+      onSubmit(dataUrl, { skipped: false });
+    } else {
+      onSubmit(null, { skipped: true });
     }
-  }, [autoSubmitKey, disabled, exportJpeg, onSubmit]);
+  }, [disabled, exportJpeg, onSubmit]);
+
+  // Auto-submit when parent triggers timer expiry
+  useEffect(() => {
+    if (!autoSubmitKey) return;
+    submitCanvas();
+  }, [autoSubmitKey, submitCanvas]);
 
   const getCoords = (e) => {
     const canvas = canvasRef.current;
@@ -114,7 +130,9 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     const pt = getCoords(e);
     drawingRef.current = true;
     lastPointRef.current = pt;
-    hasDrawnRef.current = true;
+    if (!isEraser) {
+      hasDrawnRef.current = true;
+    }
 
     const activeColor = isEraser ? '#ffffff' : color;
     const activeWidth = isEraser ? brushSize * 1.6 : brushSize;
@@ -153,18 +171,21 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    pushHistory();
+    pushHistory(hasDrawnRef.current);
   };
 
   const handleUndo = () => {
     if (historyRef.current.length <= 1 || disabled) return;
     historyRef.current.pop();
+    historyNonBlankRef.current.pop();
     const prev = historyRef.current[historyRef.current.length - 1];
+    const prevNonBlank = historyNonBlankRef.current[historyNonBlankRef.current.length - 1];
     const canvas = canvasRef.current;
     if (canvas && prev) {
       const ctx = canvas.getContext('2d');
       ctx.putImageData(prev, 0, 0);
     }
+    hasDrawnRef.current = Boolean(prevNonBlank);
     setCanUndo(historyRef.current.length > 1);
   };
 
@@ -174,16 +195,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     fillWhite(ctx);
-    pushHistory();
-  };
-
-  const handleDone = () => {
-    if (disabled || submittedRef.current) return;
-    submittedRef.current = true;
-    const dataUrl = exportJpeg();
-    if (dataUrl) {
-      onSubmit(dataUrl);
-    }
+    pushHistory(false);
   };
 
   return (
@@ -202,7 +214,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
       </div>
 
       <div className="draw-toolbar">
-        {/* 18 vibrant colours */}
+        {/* 18 vibrant colours in 6x3 mobile touch-friendly grid (~45x45px) */}
         <div className="color-row">
           {PALETTE.map((c) => (
             <button
@@ -235,7 +247,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
                   style={{
                     width: b.dot,
                     height: b.dot,
-                    backgroundColor: isEraser ? '#cbd5e1' : color,
+                    backgroundColor: isEraser ? '#ffffff' : color,
                   }}
                 />
               </button>
@@ -276,7 +288,7 @@ export default function DrawingCanvas({ lang, onSubmit, autoSubmitKey, disabled 
       <button
         type="button"
         className="btn btn-primary btn-lg full-width"
-        onClick={handleDone}
+        onClick={submitCanvas}
         disabled={disabled}
       >
         <Check size={20} /> {t(lang, 'doneDrawing')}
