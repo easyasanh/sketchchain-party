@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import QRCode from 'qrcode';
 import {
   Palette,
@@ -82,16 +82,40 @@ export default function HostView({ initialRoomCode, isEmbedded, lang, onLangChan
   }, [joinUrl, isEmbedded]);
 
   // Load settings from lobby handoff if available
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const autoStartedRef = useRef(false);
+  const expectedPlayers = useMemo(() => {
+    if (typeof window === 'undefined') return 0;
+    return Number(new URLSearchParams(window.location.search).get('expected')) || 0;
+  }, []);
+
   useEffect(() => {
     let active = true;
-    loadLobbyLaunchSettings(roomCode).then((settings) => {
-      if (!active || !settings) return;
-      setGameState((prev) => updateSettings(prev, settings));
-    });
+    loadLobbyLaunchSettings(roomCode)
+      .then((settings) => {
+        if (!active) return;
+        if (settings) setGameState((prev) => updateSettings(prev, settings));
+        setSettingsLoaded(true);
+      })
+      .catch(() => {
+        if (active) setSettingsLoaded(true);
+      });
     return () => {
       active = false;
     };
   }, [roomCode]);
+
+  useEffect(() => {
+    if (!isEmbedded || !settingsLoaded || autoStartedRef.current || gameState.phase !== 'LOBBY') return undefined;
+    const minNeeded = Math.max(2, expectedPlayers);
+    if (gameState.players.length < minNeeded) return undefined;
+    const timer = setTimeout(() => {
+      if (autoStartedRef.current || stateRef.current.phase !== 'LOBBY') return;
+      autoStartedRef.current = true;
+      setGameState((prev) => startGame(prev, lang));
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [isEmbedded, settingsLoaded, expectedPlayers, gameState.phase, gameState.players.length, lang]);
 
   // Initialize HostNetwork
   useEffect(() => {
@@ -453,9 +477,20 @@ export default function HostView({ initialRoomCode, isEmbedded, lang, onLangChan
       <div className="host-shell">
         {renderHeader()}
         {isEmbedded ? (
-          <main className="host-lobby-grid embedded-lobby-grid">
+          <main
+            className="host-lobby-grid embedded-lobby-grid"
+            style={{ gridTemplateColumns: '1fr', maxWidth: 680, margin: '0 auto', width: '100%' }}
+          >
             {playersPanel}
-            {settingsPanel}
+            <div className="start-area">
+              <button
+                className="btn btn-primary btn-xl full-width"
+                onClick={handleStart}
+                disabled={!canStart}
+              >
+                <Play size={22} /> {t(lang, 'startGame')}
+              </button>
+            </div>
           </main>
         ) : (
           <main className="host-lobby-grid">
